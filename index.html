@@ -412,8 +412,7 @@ const toast=(msg,o={})=>{if(!box){box=document.createElement('div');box.classNam
 (()=>{
 const SECTIONS=[
  {t:'כללי',g:[
-  {max:10,rule:"1 נק' (10 נק')",mode:'each',items:['ישנן 10 שאלות במבחן']},
-  {max:8,rule:"1 נק' על כל שאלה שחסר (8 נק')",mode:'each',items:['כל 8 סוגי השאלות מופיעות במבחן']},
+  {max:8,rule:"1 נק' על כל שאלה שחסר (8 נק')",mode:'each',items:['יש יותר מסוג אחד של סוגי שאלות']},
   {max:4,rule:"1 נק' על כל ניסוח (4 נק')",mode:'each',items:['ניסוחים ברורים ותכליתיים']},
   {max:5,rule:"5 נק' על נראות",mode:'manual',items:['נראות ואסתטיות המבחן\nלא מודגש, מירכוז, סדר כרונולוגי, לא מסודר)']},
   {max:2,rule:"1 נק' לכל קפיצה (2 נק')",mode:'each',items:['ללא קפיצת עמוד באמצע שאלה']},
@@ -423,7 +422,8 @@ const SECTIONS=[
   {max:2,rule:"2 נק'",mode:'all',items:['כתיבת שם על המסמך']},
   {max:2,rule:"2 נק'",mode:'all',items:['חלוקת ניקוד למבחן (בסה"כ 100)']}]},
  {t:'הוראות המבחן',g:[
-  {max:7,rule:"1 נק' לכל אחד (7 נק')",mode:'each',items:['זמן מוקצב למבחן','בסיס הידע למתן התשובה','דרך סימון התשובות','כללי הבחרה בין השאלות (במידה ויש)','ניקוד על כל תשובה','הוראות ספציפיות לסוגי שאלות','ציון מעבר למבחן']}]},
+  {sub:'הוראות כלליות',max:5,rule:"1 נק' לכל אחד (5 נק')",mode:'each',items:['משך הבחינה','בסיס הידע למתן התשובה','קריטריונים להערכת תשובה','כללי הבחירה בין שאלות','האם ניתן לשוטט בין השאלות']},
+  {sub:'הוראות לשאלות',max:2,rule:"1 נק' לכל אחד (2 נק')",mode:'each',items:['דרך סימון של התשובה','מתן ניקוד לכל שאלה']}]},
  {t:'רב ברירית',g:[
   {sub:'ניסוח השאלה',max:4,rule:"1 נק' לכל אחד (4 נק')",mode:'each',items:['ניסוח השאלה כמשפט עצמאי ומובן - ללא תלות בהבנתו ע"י קריאת התשובות','שאלה תנוסח באופן מדויק, קצר ופשוט','השאלה תנוסח באופן חיובי (למעט הו"ב)','השאלה תורכב משאלה אחת בלבד ולא 2 ביחד']},
   {sub:'בניית תשובה נכונה',max:6,rule:"1 נק' לכל אחד (6 נק')",mode:'each',items:['ננסח תשובה אחת בלבד נכונה','נמנע מרמזים בגוף התשובה','ניסוח כל תשובות באורך זהה ובסגנון דומה','נמנע מזוג של תשובות מנוגדות','נמנע משימוש בתשובות הנכונות חלקית','נמנע מלכתוב תשובות מופרכות/לא רלוונטיים לשאלה']}]},
@@ -457,6 +457,16 @@ const color=i=>({sc:'var(--mu-c1)',si:'var(--mu-ink1)'});
 const KEY='machvan-iyuni-v1';
 let DB=[];
 try{DB=JSON.parse(localStorage.getItem(KEY)||'[]')||[]}catch(e){DB=[]}
+/* מעבר מגרסה 1 של המחוון: הוסרה השאלה הראשונה בכללי, והוראות המבחן חולקו לשתי קבוצות */
+DB.forEach(r=>{if(r.v>=2)return;const mk={},sc={};
+  const m1={'1-0-0':'1-0-0','1-0-1':'1-0-1','1-0-3':'1-0-3','1-0-2':'1-1-0','1-0-4':'1-1-1'};
+  Object.entries(r.marks||{}).forEach(([k,v])=>{const [s,g,i]=k.split('-').map(Number);
+    if(s===0){if(g>0)mk[`0-${g-1}-${i}`]=v}else if(s===1){if(m1[k])mk[m1[k]]=v}else mk[k]=v});
+  Object.entries(r.scores||{}).forEach(([k,v])=>{const [s,g]=k.split('-').map(Number);
+    if(s===0){if(g>0)sc[`0-${g-1}`]=v}else if(s!==1)sc[k]=v});
+  [[0,5],[1,2]].forEach(([g,mx])=>{const no=Object.keys(mk).filter(k=>k.startsWith(`1-${g}-`)&&mk[k]==='no').length;if(no)sc[`1-${g}`]=mx-no});
+  r.marks=mk;r.scores=sc;r.v=2});
+try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){MU.toast('לא ניתן לשמור במכשיר הזה',{tone:'warn'})}};
 const find=id=>DB.find(r=>r.id===id);
 const gscore=(r,si,gi)=>{const v=r.scores[si+'-'+gi];return v==null?SECTIONS[si].g[gi].max:v};
@@ -548,7 +558,7 @@ sheet.querySelector('form').addEventListener('submit',e=>{
   if(!name){f.name.focus();MU.toast('צריך למלא שם מבחן',{tone:'warn'});return}
   const d={name,exam:f.exam.value.trim(),grader:f.grader.value.trim(),date:f.date.value};
   if(editing){Object.assign(editing,d,{updated:Date.now()});save();MU.closeSheet();route();MU.toast('הפרטים עודכנו');return}
-  const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...d,marks:{},scores:{},notes:{},created:Date.now(),updated:Date.now()};
+  const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:2,...d,marks:{},scores:{},notes:{},created:Date.now(),updated:Date.now()};
   DB.push(r);save();MU.closeSheet();openSecs=new Set([0]);
   setTimeout(()=>go('#/r/'+r.id),60);MU.toast('נפתח מחוון למבחן '+name);
 });
